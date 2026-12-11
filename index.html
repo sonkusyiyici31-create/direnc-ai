@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Resistor AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--muted:#9aabc2;--line:#29374c;--accent:#55d6a2;--blue:#6ba8ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1220,#101b2c);color:#f4f7fb;font:15px system-ui,-apple-system,Segoe UI,sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+main{max-width:720px;margin:auto;padding:18px 0 34px}.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.brand{font-weight:850;letter-spacing:.5px;font-size:21px}.brand span{color:var(--accent)}.pill{font-size:12px;color:var(--accent);border:1px solid #2d755e;padding:5px 9px;border-radius:20px}
+.panel{background:rgba(21,31,48,.95);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 8px 28px #0002}
+h2{font-size:16px;margin:0 0 12px}p{color:var(--muted);line-height:1.5;margin:8px 0}.videoWrap{position:relative;overflow:hidden;border-radius:14px;background:#05080e;aspect-ratio:4/3;display:grid;place-items:center}
+video{width:100%;height:100%;object-fit:cover}.cross{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center}
+.guide{width:76%;height:28%;border:2px dashed #55d6a2;border-radius:12px;box-shadow:0 0 0 999px #0003}
+#status{font-size:13px;color:var(--muted);margin-top:9px}
+button,select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:12px;background:#202d42;color:#fff}
+button{cursor:pointer;font-weight:650}button.primary{background:var(--accent);color:#062016;border:0}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:120px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.row label{color:var(--muted);font-size:13px}
+select{padding:9px}.steps{color:var(--muted);font-size:13px;margin:8px 0 0}
+.bands{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.band{flex:1;min-width:74px;background:#0d1624;border:1px solid var(--line);border-radius:12px;padding:9px;text-align:center}.swatch{height:13px;border-radius:5px;margin-bottom:7px;border:1px solid #ffffff30}.band b{display:block;font-size:12px}.band small{color:var(--muted)}
+.result{font-size:34px;font-weight:850;color:var(--accent);letter-spacing:-1px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{background:#0d1624;padding:11px;border-radius:12px}.metric small{display:block;color:var(--muted);margin-bottom:4px}.metric strong{font-size:15px}
+.notice{font-size:12px;color:#c8d5e6;background:#18283b;border-radius:12px;padding:10px;line-height:1.5}
+#sampleCanvas{display:none}.footer{text-align:center;color:#73849c;font-size:11px;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+ <div class="head"><div class="brand">RESISTOR <span>AI</span></div><div class="pill">OFFLINE READY</div></div>
+ <section class="panel">
+  <div class="row"><h2>Canlı kamera</h2><label for="cameraSelect">Kamera</label></div>
+  <div class="videoWrap"><video id="video" autoplay playsinline muted></video><div class="cross"><div class="guide"></div></div></div>
+  <div id="status">Kamerayı başlatmak için izin ver. Direnci yatay tut ve renk bantlarını kutunun içinde hizala.</div>
+  <div class="actions"><button class="primary" id="start">Kamerayı başlat</button><button id="stop" disabled>Durdur</button></div>
+  <div class="notice">Renkleri doğru okumak için iyi, beyaz ışık kullan. Telefon/tablet flaşı yansımaya neden olabileceğinden ilk sürümde flaş kapalı tutulur.</div>
+ </section>
+ <section class="panel">
+  <div class="row"><h2>Renk bantlarını tara</h2><label for="bandCount">Bant sayısı</label><select id="bandCount"><option>4</option><option>5</option><option>6</option></select></div>
+  <p>Direnç kutunun ortasındayken her renk bandının tam ortasına sırayla dokun. Canlı görüntüden renk örneği alınır.</p>
+  <div class="actions"><button id="scan" class="primary" disabled>İlk bandı tara</button><button id="undo" disabled>Son bandı geri al</button><button id="reset">Sıfırla</button></div>
+  <div class="steps" id="stepText">Kamera başlatılınca taramaya başlayabilirsin.</div>
+  <div class="bands" id="bands"></div>
+ </section>
+ <section class="panel">
+  <h2>Hesaplanan direnç</h2>
+  <div class="result" id="ohms">— Ω</div>
+  <div class="grid">
+   <div class="metric"><small>Nominal değer</small><strong id="nominal">Henüz ölçülmedi</strong></div>
+   <div class="metric"><small>Tolerans</small><strong id="tol">—</strong></div>
+   <div class="metric"><small>Minimum</small><strong id="min">—</strong></div>
+   <div class="metric"><small>Maksimum</small><strong id="max">—</strong></div>
+   <div class="metric"><small>Bant sayısı</small><strong id="countInfo">—</strong></div>
+   <div class="metric"><small>Okuma</small><strong id="confidence">—</strong></div>
+  </div>
+  <p id="explain">Bantlar sırayla tarandığında sonuç burada görünecek.</p>
+ </section>
+ <div class="footer">Resistor AI • İlk prototip • Ölçüm sonucu yaklaşık değerdir; kesin ölçüm için multimetre kullan.</div>
+</main>
+<canvas id="sampleCanvas"></canvas>
+<script>
+const $=id=>document.getElementById(id);
+const colors=[
+ {n:"Siyah",hex:"#171717",rgb:[25,25,25],d:0,m:1,t:null},
+ {n:"Kahverengi",hex:"#75452b",rgb:[117,69,43],d:1,m:10,t:1},
+ {n:"Kırmızı",hex:"#d52b2b",rgb:[213,43,43],d:2,m:100,t:2},
+ {n:"Turuncu",hex:"#ed8126",rgb:[237,129,38],d:3,m:1000,t:null},
+ {n:"Sarı",hex:"#f2d33b",rgb:[242,211,59],d:4,m:10000,t:null},
+ {n:"Yeşil",hex:"#318b50",rgb:[49,139,80],d:5,m:100000,t:.5},
+ {n:"Mavi",hex:"#3478c8",rgb:[52,120,200],d:6,m:1000000,t:.25},
+ {n:"Mor",hex:"#8050a4",rgb:[128,80,164],d:7,m:10000000,t:.1},
+ {n:"Gri",hex:"#888888",rgb:[136,136,136],d:8,m:100000000,t:.05},
+ {n:"Beyaz",hex:"#eeeeee",rgb:[238,238,238],d:9,m:1000000000,t:null},
+ {n:"Altın",hex:"#b58b36",rgb:[181,139,54],d:null,m:.1,t:5},
+ {n:"Gümüş",hex:"#aeb5bf",rgb:[174,181,191],d:null,m:.01,t:10}
+];
+let stream=null, bands=[];
+const video=$("video"), canvas=$("sampleCanvas"), ctx=canvas.getContext("2d",{willReadFrequently:true});
+function status(t){$("status").textContent=t}
+async function startCamera(){
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  video.srcObject=stream; await video.play();
+  $("start").disabled=true;$("stop").disabled=false;$("scan").disabled=false;
+  status("Kamera açık. Direnci yatay tut; bandın ortasına dokunarak tara.");
+  updateStep();
+ }catch(e){status("Kamera açılamadı: "+(e.name==="NotAllowedError"?"Kamera izni verilmedi. Tarayıcı ayarlarından izin ver.":e.message));}
+}
+function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;$("start").disabled=false;$("stop").disabled=true;$("scan").disabled=true;status("Kamera durduruldu.")}
+function sampleAt(x,y){
+ const w=video.videoWidth,h=video.videoHeight;if(!w||!h)throw Error("Kamera görüntüsü hazır değil.");
+ const rect=video.getBoundingClientRect();const px=Math.max(0,Math.min(w-1,Math.round((x-rect.left)/rect.width*w)));const py=Math.max(0,Math.min(h-1,Math.round((y-rect.top)/rect.height*h)));
+ const size=9;canvas.width=size;canvas.height=size;ctx.drawImage(video,px-size/2,py-size/2,size,size,0,0,size,size);
+ const data=ctx.getImageData(0,0,size,size).data;let r=0,g=0,b=0,n=0;
+ for(let i=0;i<data.length;i+=4){r+=data[i];g+=data[i+1];b+=data[i+2];n++}
+ return [r/n,g/n,b/n];
+}
+function classify(rgb){
+ // Normalize brightness modestly to reduce exposure variation; nearest palette in RGB.
+ let best=null,dist=Infinity;
+ for(const c of colors){let d=0;for(let i=0;i<3;i++)d+=(rgb[i]-c.rgb[i])**2;if(d<dist){dist=d;best=c}}
+ return {...best,confidence:Math.max(0,Math.round(100*(1-Math.sqrt(dist)/300)))};
+}
+function scanBand(e){
+ if(!stream)return;const rect=video.getBoundingClientRect();const x=e.clientX??rect.left+rect.width/2,y=e.clientY??rect.top+rect.height/2;
+ try{const c=classify(sampleAt(x,y));bands.push(c);renderBands();if(bands.length>=Number($("bandCount").value))calculate();updateStep()}catch(err){status(err.message)}
+}
+$("video").addEventListener("click",scanBand);
+$("start").onclick=startCamera;$("stop").onclick=stopCamera;
+$("scan").onclick=()=>{status("Şimdi görüntüde sıradaki renk bandının tam ortasına dokun.");$("stepText").textContent="Sıradaki bandı görüntüde seç."};
+$("undo").onclick=()=>{bands.pop();renderBands();calculate();updateStep()};
+$("reset").onclick=()=>{bands=[];renderBands();calculate();updateStep()};
+$("bandCount").onchange=()=>{bands=[];renderBands();calculate();updateStep()};
+function updateStep(){const total=Number($("bandCount").value);$("stepText").textContent=bands.length<total?`Sıradaki: ${bands.length+1}. bant / ${total}. bant. Görüntüde bandın ortasına dokun.`:"Tüm bantlar tarandı. Hatalı rengi düzeltmek için sıfırla ve yeniden tara.";$("scan").textContent=bands.length<total?`${bands.length+1}. bandı tara`:"Tekrar tara"}
+function renderBands(){
+ $("bands").innerHTML="";bands.forEach((b,i)=>{const el=document.createElement("div");el.className="band";el.innerHTML=`<div class="swatch" style="background:${b.hex}"></div><b>${i+1}. ${b.n}</b><small>Yaklaşık ${b.confidence}%</small>`;$("bands").appendChild(el)});
+ $("undo").disabled=!bands.length;
+}
+function fmt(v){if(v>=1e6)return (v/1e6).toLocaleString("tr-TR",{maximumFractionDigits:3})+" MΩ";if(v>=1000)return (v/1000).toLocaleString("tr-TR",{maximumFractionDigits:3})+" kΩ";return v.toLocaleString("tr-TR",{maximumFractionDigits:2})+" Ω"}
+function calculate(){
+ const n=Number($("bandCount").value);if(bands.length!==n){$("ohms").textContent="— Ω";$("nominal").textContent="Henüz ölçülmedi";$("tol").textContent=$("min").textContent=$("max").textContent=$("countInfo").textContent=$("confidence").textContent="—";$("explain").textContent="Bantlar sırayla tarandığında sonuç burada görünecek.";return}
+ let digits,mult,tolBand;
+ if(n===4){digits=[bands[0].d,bands[1].d];mult=bands[2].m;tolBand=bands[3]}
+ else {digits=[bands[0].d,bands[1].d,bands[2].d];mult=bands[3].m;tolBand=bands[4]}
+ if(digits.some(x=>x===null)||mult==null){$("explain").textContent="Seçilen renk sırası geçerli bir sayı çarpanı oluşturmuyor. Bantları yeniden tara.";return}
+ const value=Number(digits.join(""))*mult;let tol=tolBand.t;
+ if(n===6){/* sixth band is temperature coefficient; tolerance remains fifth */}
+ if(tol==null)tol=20;
+ const lo=value*(1-tol/100),hi=value*(1+tol/100);
+ $("ohms").textContent=fmt(value);$("nominal").textContent=fmt(value);$("tol").textContent="±"+tol+"%";$("min").textContent=fmt(lo);$("max").textContent=fmt(hi);$("countInfo").textContent=n+" bant";
+ $("confidence").textContent=Math.round(bands.reduce((a,b)=>a+b.confidence,0)/n)+"%";
+ $("explain").textContent=`Renk sırası: ${bands.map(b=>b.n).join(" – ")}. ${n===6?"6. bant sıcaklık katsayısıdır; bu prototipte ayrıca gösterilmez.":""} Işık ve kamera beyaz dengesi sonucu etkileyebilir.`;
+}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+</script>
+</body></html>
